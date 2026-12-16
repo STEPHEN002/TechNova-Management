@@ -163,7 +163,7 @@ listBox.style.cssText = 'margin-top:12px;overflow-x:auto';
 addBox.before(listBox);
 const editDlg = document.createElement('dialog');
 editDlg.innerHTML = `<form style="display:flex;flex-direction:column;gap:8px"><h3>Edit product</h3>
-<input id="e_name" placeholder="Name" required>
+<Label>Product Name<input id="e_name" placeholder="Name" required></Label>
 <select id="e_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
 <input id="e_buy" type="number" min="0" placeholder="Buying price" required>
 <input id="e_sell" type="number" min="0" placeholder="Selling price" required>
