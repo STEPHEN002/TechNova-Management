@@ -100,11 +100,11 @@ records();
 
 // Who still owes money
 const owed = Object.assign(document.createElement('section'), { className: 'panel' });
-owed.style.marginTop = '12px';
+owed.style.cssText = 'margin-top:12px;overflow-x:auto';
 $('low').parentElement.after(owed);
 function owing() {
   const rows = DB.get('debts');
-  owed.innerHTML = `<h3>Unpaid balances (${rows.length})</h3><table style="width:100%;text-align:left"></table>`;
+  owed.innerHTML = `<details><summary style="cursor:pointer;font-weight:700">Unpaid balances (${rows.length})</summary><table style="width:100%;text-align:left"></table></details>`;
   const t = owed.querySelector('table');
   [['Customer', 'Date of sale', 'Still owes'], ...rows.map(d => [d.customer || '(no name)', d.date, ugx(d.balance)])].forEach(r => {
     const tr = t.insertRow(); r.forEach(v => tr.insertCell().textContent = v);
