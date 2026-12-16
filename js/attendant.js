@@ -71,10 +71,11 @@ function renderDebts() {
   const list = new Map(DB.get('debts').map(d => [d.id, d]));
   q.filter(x => x.table === 'sales' && x.record.balance > 0).forEach(x => list.set(x.record.id, x.record));
   const rows = [...list.values()].map(d => ({ ...d, left: d.balance - paidLater(d.id) })).filter(d => d.left > 0);
+  $('debtTitle').textContent = `Unpaid balances (${rows.length})`;
   $('debts').replaceChildren(...(rows.length ? rows : [null]).map(d => {
-    const div = document.createElement('div'); div.style.margin = '8px 0';
+    const div = document.createElement('div'); div.className = 'debt';
     if (!d) { div.textContent = 'No unpaid balances.'; return div; }
-    div.textContent = `${d.customer || '(no name)'}, ${d.date}: owes ${ugx(d.left)} `;
+    div.append(Object.assign(document.createElement('span'), { textContent: `${d.customer || '(no name)'}, ${d.date}: owes ${ugx(d.left)}` }));
     const amt = Object.assign(document.createElement('input'), { type: 'number', min: 1, max: d.left, placeholder: 'Amount paid' });
     const btn = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Record payment' });
     btn.onclick = () => {
