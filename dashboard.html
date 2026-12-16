@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TechNova Computer Centre | Dashboard</title>
+<link rel="icon" href="assets/images/logo-mark.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<aside id="side">
+  <img src="assets/images/logo.jpg" alt="TechNova" style="width:100%;background:#fff;border-radius:8px;padding:6px;margin-bottom:12px"><h2>TECHNOVA<br>COMPUTER CENTRE</h2>
+  <p>Your Reliable Technology and Stationery Partner.</p>
+  <nav><a class="on" href="dashboard.html">Dashboard</a><a href="attendant.html" id="exit">Exit admin</a></nav>
+  <small>Edit products, prices and services in your Google Sheet.</small>
+</aside>
+<main>
+  <header>
+    <button id="menu" aria-label="Menu">☰</button>
+    <h1>Dashboard</h1>
+    <span id="status" class="badge">Offline</span>
+    <button id="sync">Sync now</button>
+    
+  </header>
+  <section class="filters">
+    <label>Period <select id="period"><option value="day">Today</option><option value="week">Last 7 days</option><option value="month">This month</option><option value="custom">Custom</option></select></label>
+    <label>From <input type="date" id="from"></label>
+    <label>To <input type="date" id="to"></label>
+  </section>
+  <section id="cards"></section>
+  <section id="charts"></section>
+  <section class="panel"><h3>Low-stock products</h3><ul id="low"></ul></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>if (!sessionStorage.getItem('tn_admin')) location.replace('attendant.html');</script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+<script src="js/google-sheets.js"></script>
+<script src="js/dashboard.js"></script>
+</body>
+</html>

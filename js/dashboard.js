@@ -1,0 +1,114 @@
+const $ = id => document.getElementById(id);
+const charts = {};
+// Restocking is already counted in cost of goods sold, so leave it out of operating expenses
+const STOCK_BUYS = ['Stationery restocking', 'Printing materials'];
+const between = (rows, a, b) => rows.filter(r => r.date >= a && r.date <= b);
+function figures(a, b) {
+  const sales = between(DB.get('sales'), a, b), items = between(DB.get('saleItems'), a, b);
+  const expenses = between(DB.get('expenses'), a, b);
+  const revenue = sum(sales, s => s.paid) + sum(between(DB.get('payments'), a, b), p => p.amount);
+  const byType = t => sum(items.filter(i => i.type === t), i => i.price * i.qty);
+  const profit = revenue - sum(items, i => i.cost * i.qty) - sum(expenses.filter(e => !STOCK_BUYS.includes(e.category)), e => e.amount);
+  return { sales, items, revenue, profit, service: byType('service'), goods: byType('product'),
+    expense: sum(expenses, e => e.amount), loss: sum(between(DB.get('losses'), a, b), l => l.amount) };
+}
+function range() {
+  const p = $('period').value, now = new Date();
+  if (p === 'custom') return [$('from').value || '0000', $('to').value || day()];
+  if (p === 'week') now.setDate(now.getDate() - 6);
+  if (p === 'month') now.setDate(1);
+  return [day(now), day()];
+}
+function draw(id, title, type, labels, sets) {
+  if (!window.Chart) return;
+  if (!charts[id]) {
+    const box = document.createElement('div'); box.className = 'panel';
+    box.innerHTML = `<h3>${title}</h3><canvas></canvas>`; $('charts').append(box);
+    charts[id] = new Chart(box.querySelector('canvas'), { type, data: {} });
+  }
+  const colours = ['#1565d8', '#0b1f3a'];
+  charts[id].data = { labels, datasets: sets.map(([label, data], i) => ({ label, data, backgroundColor: colours[i], borderColor: colours[i] })) };
+  charts[id].update();
+}
+function bestSellers(items, type) {
+  const t = {};
+  items.filter(i => i.type === type).forEach(i => t[i.name] = (t[i.name] || 0) + Number(i.qty));
+  return Object.entries(t).sort((a, b) => b[1] - a[1]).slice(0, 5);
+}
+function render() {
+  const [a, b] = range(), f = figures(a, b);
+  const products = DB.get('products');
+  const low = products.filter(p => Number(p.quantity) <= Number(p.reorder));
+  const cards = [['Total sales', ugx(sum(f.sales, s => s.total))], ['Service sales', ugx(f.service)], ['Stationery sales', ugx(f.goods)],
+    ['Expenses', ugx(f.expense)], ['Net profit', ugx(f.profit)], ['Losses', ugx(f.loss)],
+    ['Inventory items', products.length], ['Low-stock products', low.length], ['Customers served', f.sales.length],
+    ['Outstanding (all dates)', ugx(sum(DB.get('debts'), d => d.balance))]];
+  $('cards').innerHTML = cards.map(([k, v]) => `<div class="card">${k}<b>${v}</b></div>`).join('');
+  $('low').replaceChildren(...(low.length ? low.map(p => `${p.name}: ${p.quantity} left`) : ['No low-stock products.'])
+    .map(t => Object.assign(document.createElement('li'), { textContent: t })));
+
+  const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return day(d); });
+  const week = days.map(d => figures(d, d));
+  const months = [...Array(6)].map((_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5 + i); return day(d).slice(0, 7); });
+  const monthly = months.map(m => figures(m + '-01', m + '-31'));
+  const labels = days.map(d => d.slice(5));
+  draw('daily', 'Daily sales, last 7 days', 'bar', labels, [['Revenue', week.map(x => x.revenue)]]);
+  draw('monthly', 'Monthly sales', 'bar', months, [['Revenue', monthly.map(x => x.revenue)]]);
+  draw('vs', 'Income and expenses', 'bar', months, [['Income', monthly.map(x => x.revenue)], ['Expenses', monthly.map(x => x.expense)]]);
+  draw('trend', 'Net profit trend', 'line', labels, [['Net profit', week.map(x => x.profit)]]);
+  const p = bestSellers(f.items, 'product'), s = bestSellers(f.items, 'service');
+  draw('prod', 'Best-selling stationery', 'bar', p.map(x => x[0]), [['Quantity', p.map(x => x[1])]]);
+  draw('serv', 'Most purchased services', 'bar', s.map(x => x[0]), [['Quantity', s.map(x => x[1])]]);
+}
+['period', 'from', 'to'].forEach(id => $(id).onchange = () => { if (id !== 'period') $('period').value = 'custom'; render(); });
+window.addEventListener('tn-change', render);
+render(); sync();
+// Remove business data from a shared computer when the admin leaves
+$('exit').onclick = () => {
+  sessionStorage.removeItem('tn_admin');
+  const waiting = new Set(DB.get('queue').map(q => q.record.id));
+  ['sales','saleItems','expenses','losses','stockPurchases','payments','debts','stockMovements','suppliers','customers','feedback','dailyReports','activityLogs']
+    .forEach(t => DB.set(t, DB.get(t).filter(r => waiting.has(r.id))));
+};
+
+// Admin view of what the attendant has entered, plus a way into the entry screen
+const link = Object.assign(document.createElement('a'), { href: 'attendant.html', textContent: 'Sales and data entry' });
+$('exit').before(link);
+const log = Object.assign(document.createElement('section'), { className: 'panel' });
+log.style.cssText = 'margin-top:12px;overflow-x:auto';
+document.querySelector('main').append(log);
+function records() {
+  const [a, b] = range();
+  const product = id => DB.get('products').find(p => p.id === id)?.name || id;
+  const sold = id => DB.get('saleItems').filter(i => i.saleId === id).map(i => `${i.name} x${i.qty}`).join(', ');
+  const rows = [
+    ...between(DB.get('sales'), a, b).map(s => [s.date + ' ' + (s.time || ''), 'Sale', sold(s.id), ugx(s.total)]),
+    ...between(DB.get('expenses'), a, b).map(e => [e.date, 'Expense', e.description, ugx(e.amount)]),
+    ...between(DB.get('payments'), a, b).map(p => [p.date, 'Debt payment', '', ugx(p.amount)]),
+    ...between(DB.get('stockPurchases'), a, b).map(p => [p.date, 'Stock received', `${product(p.productId)} x${p.qty}`, ''])
+  ].sort((x, y) => y[0].localeCompare(x[0]));
+  log.innerHTML = `<h3>Attendant records (${rows.length})</h3><table style="width:100%;text-align:left"></table>`;
+  const table = log.querySelector('table');
+  [['Date', 'Type', 'Details', 'Amount'], ...rows.slice(0, 50)].forEach(r => {
+    const tr = table.insertRow();
+    r.forEach(v => tr.insertCell().textContent = v);
+  });
+}
+['period', 'from', 'to'].forEach(id => $(id).addEventListener('change', records));
+window.addEventListener('tn-change', records);
+records();
+
+// Who still owes money
+const owed = Object.assign(document.createElement('section'), { className: 'panel' });
+owed.style.marginTop = '12px';
+$('low').parentElement.after(owed);
+function owing() {
+  const rows = DB.get('debts');
+  owed.innerHTML = `<h3>Unpaid balances (${rows.length})</h3><table style="width:100%;text-align:left"></table>`;
+  const t = owed.querySelector('table');
+  [['Customer', 'Date of sale', 'Still owes'], ...rows.map(d => [d.customer || '(no name)', d.date, ugx(d.balance)])].forEach(r => {
+    const tr = t.insertRow(); r.forEach(v => tr.insertCell().textContent = v);
+  });
+}
+window.addEventListener('tn-change', owing);
+owing();

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>TechNova Admin</title>
+<link rel="icon" href="assets/images/logo-mark.png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b1f3a;font-family:"Segoe UI",system-ui,sans-serif}
+form{background:#fff;padding:24px;border-radius:10px;width:min(340px,90vw)}input,button{width:100%;font:inherit;padding:10px;margin-top:10px;border-radius:6px;border:1px solid #d9e1ee}
+button{background:#1565d8;color:#fff;border:0}a{display:block;margin-top:14px;text-align:center}p{color:#b00020}</style></head>
+<body>
+<form id="f"><img src="assets/images/logo.jpg" alt="TechNova" style="width:100%;margin-bottom:8px"><h2>Admin login</h2><input id="code" type="password" placeholder="Secret code" autocomplete="off" required><button>Open dashboard</button><p id="msg"></p><a href="attendant.html">Back to attendant</a></form>
+<script src="js/config.js"></script>
+<script>
+document.getElementById('f').onsubmit = async e => {
+  e.preventDefault();
+  const msg = document.getElementById('msg'), code = document.getElementById('code').value;
+  msg.textContent = 'Checking…';
+  try {
+    const res = await fetch(WEB_APP_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action: 'verify', admin: code }) });
+    const out = await res.json();
+    if (!out.ok) throw new Error(out.error);
+    sessionStorage.setItem('tn_admin', code); location.href = 'dashboard.html';
+  } catch (err) { msg.textContent = navigator.onLine ? err.message : 'Connect to the internet to open admin.'; }
+};
+</script></body></html>
