@@ -122,3 +122,34 @@ function owing() {
 }
 window.addEventListener('tn-change', owing);
 owing();
+
+// Admin adds a brand new product here instead of editing the Excel file
+const CATS = ['Exercise books', 'Pens and pencils', 'Printing papers', 'Files and folders', 'Envelopes', 'Photocopying materials', 'Computer accessories', 'Toners and ink cartridges', 'Other stationery'];
+const addBox = document.createElement('details');
+addBox.className = 'panel'; addBox.style.marginTop = '12px';
+addBox.innerHTML = `<summary style="cursor:pointer;font-weight:700">Add new stock item</summary>
+<form style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
+<input id="n_name" placeholder="Product name" required>
+<select id="n_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
+<input id="n_buy" type="number" min="0" placeholder="Buying price" required>
+<input id="n_sell" type="number" min="0" placeholder="Selling price" required>
+<input id="n_qty" type="number" min="0" placeholder="Quantity in stock" required>
+<input id="n_re" type="number" min="0" placeholder="Reorder level" required>
+<input id="n_sup" placeholder="Supplier (optional)">
+<button>Save product</button> <span id="n_msg"></span></form>`;
+log.before(addBox);
+addBox.querySelector('form').onsubmit = e => {
+  e.preventDefault();
+  const v = id => addBox.querySelector('#' + id).value.trim();
+  const name = v('n_name'), buy = Number(v('n_buy')), sell = Number(v('n_sell')), qty = Number(v('n_qty'));
+  if (DB.get('products').some(p => String(p.name).toLowerCase() === name.toLowerCase()))
+    return alert('This product already exists. Use Receive stock on the attendant screen to add quantity.');
+  if (sell < buy && !confirm('The selling price is lower than the buying price. Save anyway?')) return;
+  const next = Math.max(0, ...DB.get('products').map(p => parseInt(String(p.id).replace(/\D/g, ''), 10) || 0)) + 1;
+  const id = 'P' + String(next).padStart(3, '0');
+  DB.save('products', { id, name, category: v('n_cat'), buyPrice: buy, sellPrice: sell, purchased: qty, quantity: qty, reorder: Number(v('n_re')), supplier: v('n_sup'), date: day() });
+  if (qty) DB.save('stockMovements', { date: day(), productId: id, type: 'Opening stock', qty, note: 'Added from admin', user: 'Admin' });
+  e.target.reset();
+  addBox.querySelector('#n_msg').textContent = name + ' saved as ' + id;
+  sync();
+};
