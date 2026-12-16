@@ -5,7 +5,7 @@
 <title>TechNova | Attendant</title>
 <link rel="icon" href="assets/images/logo-mark.png">
 <link rel="stylesheet" href="css/style.css">
-<style>form.panel{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:end}form.panel h3{width:100%;margin:0}table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid var(--line)}#receipt{display:none}@media print{main,dialog{display:none}#receipt{display:block;color:#000;font-family:monospace;white-space:pre-wrap}}</style>
+<style>form.panel{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px;align-items:end}form.panel h3{width:100%;margin:0}table{width:100%;border-collapse:collapse}td{padding:6px;border-bottom:1px solid var(--line)}#receipt{display:none}summary{cursor:pointer;font-weight:700;font-size:17px}.debt{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.debt span{flex:1 1 100%}.debt input{flex:1 1 120px;min-width:0}@media print{main,dialog{display:none}#receipt{display:block;color:#000;font-family:monospace;white-space:pre-wrap}}</style>
 </head>
 <body>
 <main>
@@ -25,7 +25,7 @@
   <form class="panel" id="stockForm"><h3>Receive stock</h3><select id="product" required></select><input id="received" type="number" min="1" placeholder="Quantity" required><button>Save stock</button></form>
 </main>
 <div id="receipt"></div>
-<section class="panel" id="debtBox"><h3>Unpaid balances</h3><div id="debts"></div></section>
+<details class="panel" id="debtBox"><summary id="debtTitle">Unpaid balances</summary><div id="debts"></div></details>
 <dialog id="loginDlg"><form id="loginForm"><h3>Attendant login</h3><label>Password <input id="pass" type="password" required autocomplete="current-password"></label><button>Sign in</button><p id="loginMsg"></p></form></dialog>
 <script src="js/config.js"></script>
 <script src="js/app.js"></script><script src="js/google-sheets.js"></script><script src="js/attendant.js"></script>
