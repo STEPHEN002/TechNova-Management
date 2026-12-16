@@ -113,8 +113,9 @@ const owed = Object.assign(document.createElement('section'), { className: 'pane
 owed.style.cssText = 'margin-top:12px;overflow-x:auto';
 $('low').parentElement.after(owed);
 function owing() {
-  const rows = DB.get('debts');
+  const rows = DB.get('debts'), wasOpen = owed.querySelector('details')?.open;
   owed.innerHTML = `<details><summary style="cursor:pointer;font-weight:700">Unpaid balances (${rows.length})</summary><table style="width:100%;text-align:left"></table></details>`;
+  if (wasOpen) owed.querySelector('details').open = true;
   const t = owed.querySelector('table');
   [['Customer', 'Date of sale', 'Still owes'], ...rows.map(d => [d.customer || '(no name)', d.date, ugx(d.balance)])].forEach(r => {
     const tr = t.insertRow(); r.forEach(v => tr.insertCell().textContent = v);
@@ -153,3 +154,61 @@ addBox.querySelector('form').onsubmit = e => {
   addBox.querySelector('#n_msg').textContent = name + ' saved as ' + id;
   sync();
 };
+
+// Admin edits products and adjusts stock
+const pendingAdj = id => sum(DB.get('queue').filter(q => q.table === 'stockMovements' && q.record.type === 'Adjustment' && q.record.productId === id), q => q.record.qty);
+const stockOf = p => Number(p.quantity) + pendingAdj(p.id);
+const listBox = Object.assign(document.createElement('details'), { className: 'panel' });
+listBox.style.cssText = 'margin-top:12px;overflow-x:auto';
+addBox.before(listBox);
+const editDlg = document.createElement('dialog');
+editDlg.innerHTML = `<form style="display:flex;flex-direction:column;gap:8px"><h3>Edit product</h3>
+<input id="e_name" placeholder="Name" required>
+<select id="e_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
+<input id="e_buy" type="number" min="0" placeholder="Buying price" required>
+<input id="e_sell" type="number" min="0" placeholder="Selling price" required>
+<input id="e_re" type="number" min="0" placeholder="Reorder level" required>
+<input id="e_sup" placeholder="Supplier">
+<label>Add or remove stock (use a minus to remove)<input id="e_adj" type="number" placeholder="0"></label>
+<select id="e_why"><option>Count correction</option><option>Damaged</option><option>Expired</option><option>Missing</option><option>Other</option></select>
+<div><button>Save</button> <button type="button" id="e_cancel">Cancel</button></div></form>`;
+document.body.append(editDlg);
+let editing = null;
+const field = id => editDlg.querySelector('#' + id);
+function products() {
+  const rows = DB.get('products').filter(p => p.name);
+  listBox.innerHTML = `<summary style="cursor:pointer;font-weight:700">Products and stock (${rows.length})</summary><table style="width:100%;text-align:left"></table>`;
+  const t = listBox.querySelector('table');
+  const head = t.insertRow(); ['Product', 'Stock', 'Buy', 'Sell', ''].forEach(h => head.insertCell().textContent = h);
+  rows.forEach(p => {
+    const tr = t.insertRow();
+    [p.name, stockOf(p), ugx(p.buyPrice), ugx(p.sellPrice)].forEach(v => tr.insertCell().textContent = v);
+    const b = Object.assign(document.createElement('button'), { textContent: 'Edit' });
+    b.onclick = () => {
+      editing = p.id;
+      Object.entries({ e_name: p.name, e_cat: p.category || CATS[8], e_buy: p.buyPrice, e_sell: p.sellPrice, e_re: p.reorder, e_sup: p.supplier || '', e_adj: '', e_why: 'Count correction' }).forEach(([k, v]) => field(k).value = v);
+      editDlg.showModal();
+    };
+    tr.insertCell().append(b);
+  });
+}
+field('e_cancel').onclick = () => editDlg.close();
+editDlg.querySelector('form').onsubmit = ev => {
+  ev.preventDefault();
+  const p = DB.get('products').find(x => x.id === editing);
+  if (!p) return;
+  const name = field('e_name').value.trim(), buy = Number(field('e_buy').value), sell = Number(field('e_sell').value);
+  const adj = Number(field('e_adj').value || 0), why = field('e_why').value;
+  if (DB.get('products').some(x => x.id !== p.id && String(x.name).toLowerCase() === name.toLowerCase())) return alert('Another product already uses this name.');
+  if (sell < buy && !confirm('The selling price is lower than the buying price. Save anyway?')) return;
+  if (adj < 0 && -adj > stockOf(p)) return alert('You cannot remove more than the stock available.');
+  DB.save('products', { ...p, name, category: field('e_cat').value, buyPrice: buy, sellPrice: sell, reorder: Number(field('e_re').value), supplier: field('e_sup').value.trim() });
+  if (adj) {
+    DB.save('stockMovements', { date: day(), productId: p.id, type: 'Adjustment', qty: adj, note: why, user: 'Admin' });
+    const loss = { Damaged: 'Damaged stationery', Expired: 'Damaged stationery', Missing: 'Missing stock' }[why];
+    if (adj < 0 && loss) DB.save('losses', { date: day(), category: loss, description: `${name} x${-adj} (${why})`, amount: -adj * buy, user: 'Admin' });
+  }
+  editDlg.close(); sync();
+};
+window.addEventListener('tn-change', products);
+products();
