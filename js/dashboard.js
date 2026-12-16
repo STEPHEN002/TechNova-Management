@@ -77,24 +77,34 @@ $('exit').before(link);
 const log = Object.assign(document.createElement('section'), { className: 'panel' });
 log.style.cssText = 'margin-top:12px;overflow-x:auto';
 document.querySelector('main').append(log);
+let shown = 10, only = 'all';
 function records() {
   const [a, b] = range();
   const product = id => DB.get('products').find(p => p.id === id)?.name || id;
   const sold = id => DB.get('saleItems').filter(i => i.saleId === id).map(i => `${i.name} x${i.qty}`).join(', ');
-  const rows = [
+  let rows = [
     ...between(DB.get('sales'), a, b).map(s => [s.date + ' ' + (s.time || ''), 'Sale', sold(s.id), ugx(s.total)]),
     ...between(DB.get('expenses'), a, b).map(e => [e.date, 'Expense', e.description, ugx(e.amount)]),
     ...between(DB.get('payments'), a, b).map(p => [p.date, 'Debt payment', '', ugx(p.amount)]),
     ...between(DB.get('stockPurchases'), a, b).map(p => [p.date, 'Stock received', `${product(p.productId)} x${p.qty}`, ''])
   ].sort((x, y) => y[0].localeCompare(x[0]));
-  log.innerHTML = `<h3>Attendant records (${rows.length})</h3><table style="width:100%;text-align:left"></table>`;
+  if (only === 'sales') rows = rows.filter(r => r[1] === 'Sale');
+  const label = $('period').value === 'custom' ? `${a} to ${b}` : $('period').selectedOptions[0].textContent;
+  log.innerHTML = `<h3>Attendant records: ${label} (${rows.length})</h3><label>Show <select id="only"><option value="all">All records</option><option value="sales">Sales only</option></select></label><table style="width:100%;text-align:left"></table>`;
+  const sel = log.querySelector('#only'); sel.value = only;
+  sel.onchange = () => { only = sel.value; shown = 10; records(); };
   const table = log.querySelector('table');
-  [['Date', 'Type', 'Details', 'Amount'], ...rows.slice(0, 50)].forEach(r => {
+  [['Date', 'Type', 'Details', 'Amount'], ...rows.slice(0, shown)].forEach(r => {
     const tr = table.insertRow();
     r.forEach(v => tr.insertCell().textContent = v);
   });
+  if (rows.length > shown) {
+    const more = Object.assign(document.createElement('button'), { textContent: 'Show more' });
+    more.onclick = () => { shown += 10; records(); };
+    log.append(more);
+  }
 }
-['period', 'from', 'to'].forEach(id => $(id).addEventListener('change', records));
+['period', 'from', 'to'].forEach(id => $(id).addEventListener('change', () => { shown = 10; records(); }));
 window.addEventListener('tn-change', records);
 records();
 
