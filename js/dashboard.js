@@ -130,13 +130,13 @@ const addBox = document.createElement('details');
 addBox.className = 'panel'; addBox.style.marginTop = '12px';
 addBox.innerHTML = `<summary style="cursor:pointer;font-weight:700">Add new stock item</summary>
 <form style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px">
-<input id="n_name" placeholder="Product name" required>
-<select id="n_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
-<input id="n_buy" type="number" min="0" placeholder="Buying price" required>
-<input id="n_sell" type="number" min="0" placeholder="Selling price" required>
-<input id="n_qty" type="number" min="0" placeholder="Quantity in stock" required>
-<input id="n_re" type="number" min="0" placeholder="Reorder level" required>
-<input id="n_sup" placeholder="Supplier (optional)">
+<label>Product name<input id="n_name" required></label>
+<label>Category<select id="n_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
+<label>Buying price (UGX)<input id="n_buy" type="number" min="0" required></label>
+<label>Selling price (UGX)<input id="n_sell" type="number" min="0" required></label>
+<label>Quantity in stock<input id="n_qty" type="number" min="0" required></label>
+<label>Reorder level<input id="n_re" type="number" min="0" required></label>
+<label>Supplier (optional)<input id="n_sup"></label>
 <button>Save product</button> <span id="n_msg"></span></form>`;
 log.before(addBox);
 addBox.querySelector('form').onsubmit = e => {
@@ -162,15 +162,15 @@ const listBox = Object.assign(document.createElement('details'), { className: 'p
 listBox.style.cssText = 'margin-top:12px;overflow-x:auto';
 addBox.before(listBox);
 const editDlg = document.createElement('dialog');
-editDlg.innerHTML = `<form style="display:flex;flex-direction:column;gap:8px"><h3>Edit product</h3>
-<input id="e_name" placeholder="Name" required>
-<select id="e_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select>
-<input id="e_buy" type="number" min="0" placeholder="Buying price" required>
-<input id="e_sell" type="number" min="0" placeholder="Selling price" required>
-<input id="e_re" type="number" min="0" placeholder="Reorder level" required>
-<input id="e_sup" placeholder="Supplier">
+editDlg.innerHTML = `<form style="display:flex;flex-direction:column;gap:8px"><h3>Edit product</h3><p id="e_stock"></p>
+<label>Product name<input id="e_name" required></label>
+<label>Category<select id="e_cat">${CATS.map(c => `<option>${c}</option>`).join('')}</select></label>
+<label>Buying price (UGX)<input id="e_buy" type="number" min="0" required></label>
+<label>Selling price (UGX)<input id="e_sell" type="number" min="0" required></label>
+<label>Reorder level<input id="e_re" type="number" min="0" required></label>
+<label>Supplier<input id="e_sup"></label>
 <label>Add or remove stock (use a minus to remove)<input id="e_adj" type="number" placeholder="0"></label>
-<select id="e_why"><option>Count correction</option><option>Damaged</option><option>Expired</option><option>Missing</option><option>Other</option></select>
+<label>Reason for stock change<select id="e_why"><option>Count correction</option><option>Damaged</option><option>Expired</option><option>Missing</option><option>Other</option></select></label>
 <div><button>Save</button> <button type="button" id="e_cancel">Cancel</button></div></form>`;
 document.body.append(editDlg);
 let editing = null;
@@ -186,6 +186,7 @@ function products() {
     const b = Object.assign(document.createElement('button'), { textContent: 'Edit' });
     b.onclick = () => {
       editing = p.id;
+      field('e_stock').textContent = 'Current stock: ' + stockOf(p);
       Object.entries({ e_name: p.name, e_cat: p.category || CATS[8], e_buy: p.buyPrice, e_sell: p.sellPrice, e_re: p.reorder, e_sup: p.supplier || '', e_adj: '', e_why: 'Count correction' }).forEach(([k, v]) => field(k).value = v);
       editDlg.showModal();
     };
@@ -212,3 +213,5 @@ editDlg.querySelector('form').onsubmit = ev => {
 };
 window.addEventListener('tn-change', products);
 products();
+
+document.head.append(Object.assign(document.createElement('style'), { textContent: 'details form label,dialog form label{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:600}details form label{flex:1 1 180px}dialog form input,dialog form select{width:100%}' }));
